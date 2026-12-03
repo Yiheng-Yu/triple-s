@@ -17,6 +17,9 @@ Attributes
 .. autoattribute:: QuestionData.label
    :annotation: : Text
 
+.. autoattribute:: QuestionData.response_label
+   :annotation: : dict[int | float | str, Text]
+
 .. autoattribute:: QuestionData.range
    :annotation: : DataRange | None
 
@@ -38,8 +41,6 @@ Attributes
 
    Copied from the parent survey when this view is created.
 
-.. autoattribute:: QuestionData.response_label
-   :annotation: : dict[int | float | str, Text]
 
 Methods
 -------
