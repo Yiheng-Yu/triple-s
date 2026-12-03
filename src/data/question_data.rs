@@ -518,7 +518,7 @@ impl QuestionData {
             .response()
             .__repr__()
             .replace("\n", "\n  "); // manual indentation;
-        content.push("response_label", response_repr);
+        content.push(("response_label", response_repr));
 
         // No. rows
         const MAX_ROWS: usize = 5;
