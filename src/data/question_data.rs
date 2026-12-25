@@ -765,7 +765,7 @@ mod test {
     const PATH_DATAFILE_V2_0: &str = "tests/sss-examples/sss-2.0/example1.asc";
 
     fn get_test_survey() -> Survey {
-        read_triple_s(PATH_DATAMAP_V2_0, Some(PATH_DATAFILE_V2_0)).unwrap()
+        read_triple_s(PATH_DATAMAP_V2_0, Some(PATH_DATAFILE_V2_0), false).unwrap()
     }
 
     #[test]

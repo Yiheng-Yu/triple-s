@@ -74,7 +74,7 @@ sequences become `�` (U+FFFD), each occupying one fixed-width position.
 use triple_s::{read_datamap, read_data};
 
 let mut datamap = read_datamap("survey.sss")?;
-let data = read_data(&datamap, "survey.asc")?;
+let data = read_data(&datamap, "survey.asc", false)?;
 let frame = data.to_polars()?;
 # Ok::<(), anyhow::Error>(())
 ```

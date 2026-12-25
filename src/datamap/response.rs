@@ -1,6 +1,9 @@
 #![doc = include_str!("../doc/rs_response.md")]
 
-use std::{cmp::Ordering, collections::HashMap};
+use std::{
+    cmp::Ordering,
+    collections::{HashMap, HashSet},
+};
 
 use anyhow::{Context, Result};
 use parking_lot::{RwLockReadGuard, RwLockWriteGuard};
@@ -10,10 +13,10 @@ use polars::prelude::*;
 use polars_core::prelude::{AnyValue, DataType};
 #[cfg(feature = "pyo3")]
 use pyo3::{
-    IntoPyObjectExt,
     exceptions,
     prelude::*,
     types::{PyDict, PyFloat, PyInt, PySlice, PyString, PyTuple},
+    IntoPyObjectExt,
 };
 use quick_xml::{events::BytesText, writer::Writer};
 
@@ -21,7 +24,7 @@ use crate::{
     datamap::{QuestionType, Text},
     error::{self, InvalidArg, MissingAttributeError, TypeMismatch, UnsupportedFeature},
     prelude::DeepCopy,
-    utils::{ArcLock, lock_it_up},
+    utils::{lock_it_up, ArcLock},
 };
 #[cfg(feature = "pyo3")]
 use crate::{
@@ -121,7 +124,7 @@ impl Response {
     /// use polars::prelude::AnyValue;
     /// use triple_s::{Code, Response};
     ///
-    /// let original = Response::new(None, vec![Code::new_unsigned(3, "Before", None, None)]);
+    /// let original = Response::new(None, vec![Code::new_unsigned(3, "Before", None, None)])?;
     ///
     /// // Get first copy
     /// let label_map_1 = original.response_label_map();
@@ -178,15 +181,46 @@ impl Response {
     /// let response = Response::new(
     ///     Some(data_range),
     ///     vec![Code::new_unsigned(3, "Other", None, None)],
-    /// );
+    /// )?;
     ///
     /// # Ok::<(), anyhow::Error>(())
     /// ```
-    pub fn new(range: Option<DataRange>, values: Vec<Code>) -> Self {
-        Self {
+    pub fn new(range: Option<DataRange>, values: Vec<Code>) -> Result<Self, InvalidArg> {
+        if values.len() <= 1 {
+            return Ok(Self {
+                range: lock_it_up(range),
+                values: lock_it_up(values.into_iter().map(lock_it_up).collect()),
+            });
+        };
+
+        // validate incoming data type
+        let sample_dtype = values[0].value().dtype();
+
+        // validate code values
+        let mut value_unique = HashSet::with_capacity(values.len());
+        let values_locked = values.into_iter()
+            .map(|entry| {
+                if sample_dtype != entry.value.read().dtype() {
+                    Err(InvalidArg::new(format!(
+                        "`Response` instance should be created with `values` of the same data type. \
+                        Find at least two different `Code` instance with different data types: [{:?}, {:?}]",
+                        sample_dtype, entry.value.read().dtype(),
+                    )))
+                } else if !value_unique.insert(entry.value.read().str_value()) {
+                    Err(InvalidArg::new(format!(
+                        "Duplicated code value: '{}'",
+                        entry.value.read().to_string()
+                    )))
+                } else {
+                    Ok(lock_it_up(entry))
+                }
+            })
+            .collect::<Result<Vec<ArcLock<Code>>, InvalidArg>>()?;
+
+        Ok(Self {
             range: lock_it_up(range),
-            values: lock_it_up(values.into_iter().map(lock_it_up).collect()),
-        }
+            values: lock_it_up(values_locked),
+        })
     }
 
     /// Counts total amount of values
@@ -212,31 +246,27 @@ impl Response {
     }
 
     /// Append a code.
-    /// Raises error if the `code` field of the incoming [ `Code` ] instance already
+    /// Raises error if the `code` field of the incoming [`Code`] instance already
     /// exists in current instance's `values` (in this case use `set_value`
     /// instead).
     ///
     /// ```
     /// use triple_s::{Code, Response};
     ///
-    /// let mut response = Response::new(None, Vec::new());
+    /// let mut response = Response::new(None, Vec::new())?;
     /// // adding a value
     /// response.add_value(Code::new_unsigned(1, "Label A", None, Some(0.5)))?;
     ///
     /// // cannot add new code with different variant:
-    /// assert!(
-    ///     response
-    ///         .add_value(Code::new_signed(2, "Label A", None, Some(0.5)))
-    ///         .is_err()
-    /// );
+    /// assert!(response
+    ///     .add_value(Code::new_signed(2, "Label A", None, Some(0.5)))
+    ///     .is_err());
     ///
     /// // cannot add new code with same `code` field,
     /// // use `set_value` instaed
-    /// assert!(
-    ///     response
-    ///         .add_value(Code::new_unsigned(1, "Label B", None, Some(0.5)))
-    ///         .is_err()
-    /// );
+    /// assert!(response
+    ///     .add_value(Code::new_unsigned(1, "Label B", None, Some(0.5)))
+    ///     .is_err());
     ///
     /// Ok::<(), triple_s::error::InvalidArg>(())
     /// ```
@@ -244,7 +274,7 @@ impl Response {
         let key = value.value();
 
         if let Some(sample) = self.values.read().iter().next() {
-            Self::validate_code_variant(&sample.read().value(), &key)?;
+            Self::validate_code_value_same_dtype(&sample.read().value(), &key)?;
         };
 
         if self
@@ -263,7 +293,7 @@ impl Response {
         Ok(())
     }
 
-    /// Try inserting a new [ `Code` ] instance into `Response::values` vec.
+    /// Try inserting a new [`Code`] instance into `Response::values` vec.
     /// Will overwrite existing entries if new `Code::code()` already exists in
     /// `Response::values`
     ///
@@ -271,17 +301,15 @@ impl Response {
     /// ```
     /// use triple_s::{Code, Response};
     ///
-    /// let mut response = Response::new(None, Vec::new());
+    /// let mut response = Response::new(None, Vec::new())?;
     /// // adding a value
     /// response.set_value(Code::new_unsigned(1, "Label A", None, Some(0.5)))?;
     /// println!("Total amount of values: {}", response.values().len());
     ///
     /// // cannot add new code with different variant:
-    /// assert!(
-    ///     response
-    ///         .set_value(Code::new_signed(2, "Label A", None, Some(0.5)))
-    ///         .is_err()
-    /// );
+    /// assert!(response
+    ///     .set_value(Code::new_signed(2, "Label A", None, Some(0.5)))
+    ///     .is_err());
     ///
     /// // overwrites existing item in `Response::values`,
     /// response.set_value(Code::new_unsigned(1, "Label B", None, Some(0.5)))?;
@@ -299,7 +327,7 @@ impl Response {
         let score = value.score();
 
         if let Some(sample) = self.values.read().iter().next() {
-            Self::validate_code_variant(&sample.read().value(), &key)?;
+            Self::validate_code_value_same_dtype(&sample.read().value(), &key)?;
         };
 
         for current in self.values.write().iter_mut() {
@@ -340,7 +368,7 @@ impl Response {
             .map(|item| item.read().cast(dtype))
             .collect::<Result<Vec<Code>>>()?;
 
-        Ok(Self::new(range, values))
+        Self::new(range, values).map_err(anyhow::Error::from)
     }
 
     fn get_value_(&self, index: usize) -> Option<ArcLock<Code>> {
@@ -361,7 +389,7 @@ impl Response {
     ///     Code::new_unsigned(1, "label 1", None, Some(1.3)),
     ///     Code::new_unsigned(2, "label 2", None, Some(2.0)),
     /// ];
-    /// let instance = Response::new(None, values);
+    /// let instance = Response::new(None, values)?;
     ///
     /// let label = instance.with_value_read(0, |code| code.label().value());
     /// let filter = instance.with_value_read(0, |code| code.filter());
@@ -371,6 +399,8 @@ impl Response {
     /// // **hint: you can use [Option::flatten] to get rid of Option<Option<T>>
     /// assert_eq!(filter, Some(None));
     /// assert_eq!(score, Some(Some(1.3)));
+    /// 
+    /// # Ok::<(), triple_s::error::InvalidArg>(())
     /// ```
     pub fn with_value_read<R>(&self, index: usize, f: impl FnOnce(&Code) -> R) -> Option<R> {
         self.get_value_(index).map(|item| f(&item.read()))
@@ -392,7 +422,7 @@ impl Response {
     ///     Code::new_unsigned(1, "label 1", None, Some(1.3)),
     ///     Code::new_unsigned(2, "label 2", None, Some(2.0)),
     /// ];
-    /// let mut instance = Response::new(None, values);
+    /// let mut instance = Response::new(None, values)?;
     ///
     /// instance.with_value_write(0, |code| {
     ///     .. // do your modifications here
@@ -402,6 +432,8 @@ impl Response {
     /// let _ = instance.with_value_write(0, |code| *code.score_mut() = Some(2.3));
     /// let score = instance.with_value_read(0, |code| code.score());
     /// assert_eq!(score.flatten(), Some(2.3));
+    /// 
+    /// # Ok::<(), triple_s::error::InvalidArg>(())
     /// ```
     pub fn with_value_write<R>(
         &mut self,
@@ -552,7 +584,7 @@ impl Response {
     }
 
     #[inline]
-    pub(crate) fn validate_code_variant(
+    pub(crate) fn validate_code_value_same_dtype(
         sample: &AnyValue<'static>,
         incoming: &AnyValue<'static>,
     ) -> Result<(), InvalidArg> {
@@ -580,9 +612,9 @@ impl Response {
     ///     Response: The constructed Response instance.
     #[new]
     #[pyo3(signature=(range:"DataRange"=None, values:"list[Code]"=None))]
-    fn py_new(range: Option<DataRange>, values: Option<Vec<Code>>) -> Self {
+    fn py_new(range: Option<DataRange>, values: Option<Vec<Code>>) -> PyResult<Self> {
         let values = values.unwrap_or_default();
-        Self::new(range, values)
+        Self::new(range, values).map_err(PyErr::from)
     }
 
     fn __getitem__<'py>(&self, index: &Bound<'py, PyAny>) -> PyResult<Py<PyAny>> {
@@ -714,7 +746,7 @@ impl Response {
         Ok(output)
     }
 
-    /// get [ `Code` ] inside `self.values` with `code.value` given.
+    /// get [`Code`] inside `self.values` with `code.value` given.
     ///
     /// Returns `None` if the input `code` was not found.
     ///
@@ -803,7 +835,7 @@ impl Response {
             .map(|item| Code::from_py_any(item))
             .collect::<PyResult<Vec<Code>>>()?;
 
-        Ok(Self::new(range, values))
+        Self::new(range, values).map_err(PyErr::from)
     }
 }
 
@@ -1143,7 +1175,7 @@ impl Code {
     /// use polars::prelude::{AnyValue, DataType};
     /// use triple_s::Code;
     ///
-    /// // create a new [ `Code` ] with signed `code` field:
+    /// // create a new [`Code`] with signed `code` field:
     /// let code = Code::new_signed(3, "test", None, None);
     /// assert_eq!(code.value().clone(), AnyValue::Int32(3));
     ///
@@ -1158,7 +1190,7 @@ impl Code {
         let new_value =
             anyhow::Context::with_context(self.value().try_strict_cast(dtype), || {
                 format!(
-                    "When trying to convert data type for [ `Code` ] instance with 'code' \
+                    "When trying to convert data type for [`Code`] instance with 'code' \
                      value '{}'",
                     self.value().to_text()
                 )
@@ -2098,7 +2130,7 @@ mod test {
         ]
         .into_iter()
         .collect::<Vec<Code>>();
-        let instance = Response::new(None, values.clone());
+        let instance = Response::new(None, values.clone()).unwrap();
 
         for (index, correct) in values.into_iter().enumerate() {
             let label =
@@ -2174,7 +2206,8 @@ mod test {
         let response = Response::new(
             Some(DataRange::new(AnyValue::UInt32(0), AnyValue::UInt32(21)).unwrap()),
             Vec::new(),
-        );
+        )
+        .unwrap();
         let mut writer = Writer::new(Vec::new());
         response
             .write_xml(&mut writer, QuestionType::Character)
@@ -2185,13 +2218,11 @@ mod test {
 
     #[test]
     fn test_write_character_response_error() {
-        let response = Response::new(None, Vec::new());
+        let response = Response::new(None, Vec::new()).unwrap();
         let mut writer = Writer::new(Vec::new());
-        assert!(
-            response
-                .write_xml(&mut writer, QuestionType::Character)
-                .is_err()
-        );
+        assert!(response
+            .write_xml(&mut writer, QuestionType::Character)
+            .is_err());
     }
 
     #[test]
@@ -2207,7 +2238,8 @@ mod test {
 
             for (range, correct) in ranges {
                 let response =
-                    Response::new(range, vec![Code::new_unsigned(3, "Other", None, None)]);
+                    Response::new(range, vec![Code::new_unsigned(3, "Other", None, None)])
+                        .unwrap();
                 let mut writer = Writer::new(Vec::new());
                 response
                     .write_xml(&mut writer, question_type.clone())
@@ -2235,7 +2267,7 @@ mod test {
         ];
 
         for (question_type, range, correct) in ranges {
-            let response = Response::new(Some(range), Vec::new());
+            let response = Response::new(Some(range), Vec::new()).unwrap();
             let mut writer = Writer::new(Vec::new());
             response.write_xml(&mut writer, question_type).unwrap();
             let content = String::from_utf8(writer.into_inner()).unwrap();
@@ -2251,7 +2283,7 @@ mod test {
             QuestionType::Date,
             QuestionType::Time,
         ] {
-            let response = Response::new(None, Vec::new());
+            let response = Response::new(None, Vec::new()).unwrap();
             let mut writer = Writer::new(Vec::new());
             response.write_xml(&mut writer, question_type).unwrap();
             assert!(writer.into_inner().is_empty());
@@ -2279,7 +2311,7 @@ mod test {
         ];
 
         for (range, correct) in ranges.into_iter() {
-            let response = Response::new(Some(range), Vec::new());
+            let response = Response::new(Some(range), Vec::new()).unwrap();
             let mut writer = Writer::new(Vec::new());
             response.write_xml(&mut writer, TYPE).unwrap();
             let content = String::from_utf8(writer.into_inner()).unwrap();
@@ -2303,7 +2335,7 @@ mod test {
             .into_iter()
             .map(|range| {
                 (
-                    Response::new(Some(range), special_values.clone()),
+                    Response::new(Some(range), special_values.clone()).unwrap(),
                     format!(
                         r#"<values><range from="20050101" to="20051231"/>{}</values>"#,
                         special_values_correct
@@ -2313,7 +2345,7 @@ mod test {
             .collect::<Vec<(Response, String)>>();
 
         for (response, correct) in reponses.into_iter() {
-            let mut writer = Writer::new_with_indent(Vec::new(), b' ', 2);
+            let mut writer = Writer::new_with_indent(Vec::new(), ' ', 2);
             response.write_xml(&mut writer, TYPE).unwrap();
             let content = String::from_utf8(writer.into_inner()).unwrap();
             assert_eq!(normalize_xml(&content), normalize_xml(&correct));
@@ -2347,38 +2379,30 @@ mod test {
             AnyValue::UInt32(3)
         );
 
-        assert!(
-            AnyValue::Int32(-1)
-                .try_strict_cast(&DataType::UInt32)
-                .is_err()
-        );
+        assert!(AnyValue::Int32(-1)
+            .try_strict_cast(&DataType::UInt32)
+            .is_err());
         assert_eq!(
             AnyValue::Float64(3.0001)
                 .try_strict_cast(&DataType::UInt32)
                 .unwrap(),
             AnyValue::UInt32(3)
         );
-        assert!(
-            AnyValue::StringOwned("".into())
-                .try_strict_cast(&DataType::UInt32)
-                .is_err()
-        );
+        assert!(AnyValue::StringOwned("".into())
+            .try_strict_cast(&DataType::UInt32)
+            .is_err());
         assert_eq!(
             AnyValue::StringOwned("3.00".into())
                 .try_strict_cast(&DataType::UInt32)
                 .unwrap(),
             AnyValue::UInt32(3)
         );
-        assert!(
-            AnyValue::StringOwned("what".into())
-                .try_strict_cast(&DataType::UInt32)
-                .is_err()
-        );
-        assert!(
-            AnyValue::StringOwned("hi".into())
-                .try_strict_cast(&DataType::UInt32)
-                .is_err()
-        );
+        assert!(AnyValue::StringOwned("what".into())
+            .try_strict_cast(&DataType::UInt32)
+            .is_err());
+        assert!(AnyValue::StringOwned("hi".into())
+            .try_strict_cast(&DataType::UInt32)
+            .is_err());
     }
 
     #[test]
@@ -2438,27 +2462,21 @@ mod test {
                 .unwrap(),
             AnyValue::Int32(3)
         );
-        assert!(
-            AnyValue::StringOwned("".into())
-                .try_strict_cast(&DataType::Int32)
-                .is_err()
-        );
+        assert!(AnyValue::StringOwned("".into())
+            .try_strict_cast(&DataType::Int32)
+            .is_err());
         assert_eq!(
             AnyValue::StringOwned("3.00".into())
                 .try_strict_cast(&DataType::Int32)
                 .unwrap(),
             AnyValue::Int32(3)
         );
-        assert!(
-            AnyValue::StringOwned("what".into())
-                .try_strict_cast(&DataType::Int32)
-                .is_err()
-        );
-        assert!(
-            AnyValue::StringOwned("hi".into())
-                .try_strict_cast(&DataType::Int32)
-                .is_err()
-        );
+        assert!(AnyValue::StringOwned("what".into())
+            .try_strict_cast(&DataType::Int32)
+            .is_err());
+        assert!(AnyValue::StringOwned("hi".into())
+            .try_strict_cast(&DataType::Int32)
+            .is_err());
     }
 
     #[test]
@@ -2512,21 +2530,15 @@ mod test {
             AnyValue::Float64(-3.1415926)
         );
 
-        assert!(
-            AnyValue::StringOwned("".into())
-                .try_strict_cast(&DataType::Float64)
-                .is_err()
-        );
-        assert!(
-            AnyValue::StringOwned("what".into())
-                .try_strict_cast(&DataType::Float64)
-                .is_err()
-        );
-        assert!(
-            AnyValue::StringOwned("hi".into())
-                .try_strict_cast(&DataType::Float64)
-                .is_err()
-        );
+        assert!(AnyValue::StringOwned("".into())
+            .try_strict_cast(&DataType::Float64)
+            .is_err());
+        assert!(AnyValue::StringOwned("what".into())
+            .try_strict_cast(&DataType::Float64)
+            .is_err());
+        assert!(AnyValue::StringOwned("hi".into())
+            .try_strict_cast(&DataType::Float64)
+            .is_err());
     }
 
     #[test]
@@ -2569,7 +2581,8 @@ mod test {
     #[test]
     #[allow(unused_mut)]
     fn test_mutate_response_label_text() {
-        let original = Response::new(None, vec![Code::new_unsigned(3, "Before", None, None)]);
+        let original =
+            Response::new(None, vec![Code::new_unsigned(3, "Before", None, None)]).unwrap();
 
         let label_map_1 = original.response_label_map();
         let label_copy_1 = label_map_1.get(&AnyValue::UInt32(3)).unwrap();

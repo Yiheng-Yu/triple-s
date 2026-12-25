@@ -499,7 +499,7 @@ impl Survey {
     /// ```ignore
     /// use triple_s::{read_triple_s, AnalysisOptions, LabelOptions};
     ///
-    /// let survey = read_triple_s("path/to/survey.sss", "path/to/datamap.asc")?;
+    /// let survey = read_triple_s("path/to/survey.sss", "path/to/datamap.asc", false)?;
     /// let result = survey.corstab(
     ///     AnalysisOptions {
     ///         question_name: "Age",
@@ -1543,7 +1543,7 @@ mod test {
     const PATH_DATAFILE_V2_0: &str = "tests/sss-examples/sss-2.0/example1.asc";
 
     fn get_survey_struct() -> Survey {
-        read_triple_s(PATH_DATAMAP_V2_0, Some(PATH_DATAFILE_V2_0)).unwrap()
+        read_triple_s(PATH_DATAMAP_V2_0, Some(PATH_DATAFILE_V2_0), false).unwrap()
     }
 
     #[test]

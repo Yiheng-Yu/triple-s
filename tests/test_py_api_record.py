@@ -16,7 +16,27 @@ def test_record_empty_and_metadata():
     assert (record.ident, record.href, record.skip) == ("B", "answers.csv", "2")
     record.href = record.skip = None
     assert record.href is record.skip is None
+    
 
+def test_record_is_empty():
+    record = Record.empty()
+    assert record.is_empty() is True
+    
+    dummy_question = Question("Q1", "single", label="Original", location=Location(1))
+    record.add_question(dummy_question)
+    assert record.is_empty() is False
+    
+    record.remove_question('Q1')
+    assert record.is_empty() is True
+    
+def test_record_length():
+    record = Record.empty()
+    assert len(record) == 0
+
+    dummy_question = Question("Q1", "single", label="Original", location=Location(1))
+    record.add_question(dummy_question)
+    assert len(record) == 1
+    
 
 def test_record_add_question_copies_nested_fields():
     record = Record.empty()

@@ -70,6 +70,8 @@ Methods
 
    <div class="separator">Exporting & validation</div>
 
+.. automethod:: Record.is_empty() -> bool
+   
 .. automethod:: Record.to_xml() -> str
 
 .. automethod:: Record.validate_data(path: str) -> None

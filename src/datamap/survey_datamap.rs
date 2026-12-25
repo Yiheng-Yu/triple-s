@@ -172,7 +172,7 @@ impl Datamap {
 
     /// Serialises the survey as a complete Triple-S XML `<sss>` document.
     pub fn to_xml(&self) -> Result<String> {
-        let mut writer = Writer::new_with_indent(Vec::new(), b' ', 2);
+        let mut writer = Writer::new_with_indent(Vec::new(), ' ', 2);
         self.write_xml(&mut writer)?;
         String::from_utf8(writer.into_inner()).map_err(anyhow::Error::from)
     }
@@ -245,6 +245,26 @@ impl Datamap {
     /// (Optional) title of the datamap
     pub fn title(&self) -> Option<String> {
         self.info().title().clone()
+    }
+
+    /// Add a question to the current [`Datamap`] instance
+    ///
+    /// Would overwrite existing item if question with the same name already exists. 
+    /// Name matching is case insensitive.
+    pub fn add_question(&mut self, question: Question) {
+        self.record_mut().add_question(question);
+    }
+
+    /// Add multiple questions to the current [`Datamap`] instance.
+    pub fn add_questions(&mut self, questions: impl IntoIterator<Item=Question>) {
+        self.record.add_questions(questions)
+    }
+
+    /// Remove a question from current record, returns the removed question if it exists.
+    ///
+    /// Name matching is case insensitive.
+    pub fn remove_question(&mut self, question_name: &str) -> Option<ArcLock<Question>> {
+        self.record_mut().remove_question(question_name)
     }
 
     #[cfg(feature = "pyo3")]
@@ -373,7 +393,7 @@ impl Datamap {
                 } else {
                     let type_name = get_type_name(&value)?;
                     return Err(exceptions::PyTypeError::new_err(format!(
-                        "Expect `record` to be a dictionary or [ `Record` ] instance, got: \
+                        "Expect `record` to be a dictionary or [`Record`] instance, got: \
                          '{type_name}'"
                     )));
                 }
@@ -425,7 +445,7 @@ impl Datamap {
     /// (Optional) path to the data file the current datamap ties to.
     ///
     /// This corresponds to the href attribute of a <record> element.
-    /// Setting it edits metadata only; use `read_data(datamap, path)` to load respondent data.
+    /// Setting it edits metadata only; use `read_data(datamap, path, show_progress)` to load respondent data.
     #[getter(href)]
     fn py_get_href(&self) -> Option<&str> {
         self.record().href().clone()
@@ -486,6 +506,20 @@ impl Datamap {
 
     fn __iter__(&self, py: Python<'_>) -> PyResult<Py<RecordIterator>> {
         self.record().__iter__(py)
+    }
+
+    /// Add question to the current datamap
+    /// 
+    /// Will overwide existing questions if they share the same question name.
+    #[pyo3(name="add_question")]
+    fn py_add_question(&mut self, question: Question) {
+        self.add_question(question)
+    }
+
+    /// Add multiple questions to the current datamap
+    #[pyo3(name="add_questions")]
+    fn py_add_questions(&mut self, questions: Vec<Question>) {
+        self.add_questions(questions)
     }
 
     /// export content of datamap to triple-s classic string.
@@ -618,6 +652,6 @@ pub mod test {
         const PATH_SSS: &str = "tests/sss-examples/sss-2.0/example1.sss";
 
         let survey = crate::read_datamap(PATH_SSS).unwrap();
-        crate::read_data(&survey, PATH_ASC).unwrap();
+        crate::read_data(&survey, PATH_ASC, false).unwrap();
     }
 }

@@ -425,6 +425,16 @@ class Datamap:
                 Default `[]`
         """
     def __repr__(self, /) -> str: ...
+    def add_question(self, /, question: Question) -> None:
+        """
+        Add question to the current datamap
+        
+        Will overwide existing questions if they share the same question name.
+        """
+    def add_questions(self, /, questions: Sequence[Question]) -> None:
+        """
+        Add multiple questions to the current datamap
+        """
     @staticmethod
     def from_dict(content: dict) -> Datamap:
         """
@@ -468,7 +478,7 @@ class Datamap:
         (Optional) path to the data file the current datamap ties to.
         
         This corresponds to the href attribute of a <record> element.
-        Setting it edits metadata only; use `read_data(datamap, path)` to load respondent data.
+        Setting it edits metadata only; use `read_data(datamap, path, show_progress)` to load respondent data.
         """
     @href.setter
     def href(self, /, href: str |None) -> None: ...
@@ -762,7 +772,7 @@ class Question:
     @staticmethod
     def from_dict(content: dict) -> Question:
         """
-        Create new [ `Question` ] instance from dictionary with following keys and
+        Create new [`Question`] instance from dictionary with following keys and
         values:
         
         `'index'` (int|None, *optional*): index of a question, default 1,
@@ -1213,7 +1223,7 @@ class Record:
     def __len__(self, /) -> int: ...
     def add_question(self, /, question: Question) -> None:
         """
-        Add a question to the current [ `Record` ] instance
+        Add a question to the current [`Record`] instance
         
         Would overwrite existing item if question with the same name already exists.
         
@@ -1223,10 +1233,19 @@ class Record:
         Returns:
             None: This method updates or validates the existing object in place.
         """
+    def add_questions(self, /, questions: Sequence[Question]) -> None:
+        """
+        Add multiple questions to the current [`Record`] instance
+        
+        Would overwrite existing item if question with the same name already exists.
+        
+        Args:
+            question (Question): Question to append to the record.
+        """
     @property
     def content(self, /) -> tuple:
         """
-        Collections of [ `Question` ] instances of a survey, this corresponds to the
+        Collections of [`Question`] instances of a survey, this corresponds to the
         lists of `<variable>` child nodes
         """
     @property
@@ -1263,7 +1282,7 @@ class Record:
         Create new instance from dictionary with the following keys:
         
         'ident' (str|None, *optional*):
-            id of the [ `Record` ] instance, default 'A'.
+            id of the [`Record`] instance, default 'A'.
         
         'href' (str|None, *optional*):
             href,
@@ -1301,7 +1320,7 @@ class Record:
         (Optional) path to the data file the current datamap ties to.
         
         This corresponds to the href attribute of a <record> element.
-        Setting it edits metadata only; use `read_data(datamap, path)` to load respondent data.
+        Setting it edits metadata only; use `read_data(datamap, path, show_progress)` to load respondent data.
         """
     @href.setter
     def href(self, /, href: str |None) -> None: ...
@@ -1316,6 +1335,10 @@ class Record:
     def ident(self, /, value: str) -> None:
         """
         Set the id.
+        """
+    def is_empty(self, /) -> bool:
+        """
+        Check if current [`Record`] contains any [`Questions`]
         """
     @property
     def num_questions(self, /) -> int:
@@ -1361,7 +1384,7 @@ class Record:
         """
         Validate an `.asc` or `.csv` file without changing metadata or loading data.
         Invalid Unicode sequences become `�` (U+FFFD).
-        Use `read_data(datamap, path)` to load respondent data.
+        Use `read_data(datamap, path, show_progress)` to load respondent data.
         
         Args:
             path (str): Path to an .asc or .csv respondent data file.
@@ -1441,7 +1464,7 @@ class Response:
         """
     def get_value(self, /, value: "str|int|float") -> Code |None:
         """
-        get [ `Code` ] inside `self.values` with `code.value` given.
+        get [`Code`] inside `self.values` with `code.value` given.
         
         Returns `None` if the input `code` was not found.
         
@@ -2593,13 +2616,15 @@ class Version:
     @staticmethod
     def new(value: "str|int|float") -> Version: ...
 
-def read_data(datamap: "Datamap", path_data: "str") -> SurveyData:
+def read_data(datamap: "Datamap", path_data: "str", show_progress: "bool" = True) -> SurveyData:
     """
     Reads .asc or .csv datafile with datamap provided.
     
     Args:
         datamap (Datamap): datamap used to read the data.
         path_data (str): path to the .csv or .asc data file.
+    Kwargs:
+        show_progress (bool, *optional*): toggle on to show progress bar, default `True`
     
     Returns:
         SurveyData: The loaded respondent data.
@@ -2616,7 +2641,7 @@ def read_datamap(path_datamap: "str") -> Datamap:
         Datamap: The parsed survey definition, without respondent data.
     """
 
-def read_triple_s(path_datamap: "str", path_data: "str" = None) -> Survey:
+def read_triple_s(path_datamap: "str", path_data: "str" = None, show_progress: "bool" = True) -> Survey:
     """
     Read triple-s datamap, and load data afterwards.
     
@@ -2625,6 +2650,7 @@ def read_triple_s(path_datamap: "str", path_data: "str" = None) -> Survey:
     
     Keyword Arguments:
         path_data (str, *optional*): path to the `.asc` or `.csv` data file.
+        show_progress (bool, *optional*): toggle on to show progress bar, default `True`
     
     Returns:
         Survey: [`Survey`] containing `datamap` and `data`. If `path_data` is omitted,

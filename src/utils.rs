@@ -5,7 +5,7 @@ use std::{io::Read, sync::Arc};
 use anyhow::{Context, Result};
 use encoding_rs::UTF_8;
 use encoding_rs_io::{DecodeReaderBytes, DecodeReaderBytesBuilder};
-use parking_lot::RwLock;
+use parking_lot::{RwLock};
 #[cfg(feature = "pyo3")]
 use polars::{datatypes::AnyValue, frame::DataFrame};
 #[cfg(feature = "pyo3")]
@@ -46,7 +46,7 @@ pub fn lock_it_up<T>(item: T) -> Arc<RwLock<T>> {
 }
 
 #[cfg(feature = "pyo3")]
-pub fn normalize_py_index(index: isize, total: usize) -> Option<usize> {
+pub(crate) fn normalize_py_index(index: isize, total: usize) -> Option<usize> {
     let len = total as isize;
 
     let index = if index < 0 {

@@ -49,13 +49,13 @@ fn benchmark_read_data(extension: &str, rows: usize, rounds: usize) {
             .unwrap();
         // Warm metadata, OS file caches, and worker pools before measuring.
         pool.install(|| {
-            black_box(read_data(&datamap, file.path()).unwrap());
+            black_box(read_data(&datamap, file.path(), false).unwrap());
         });
         let mut samples = Vec::with_capacity(rounds);
         for _ in 0..rounds {
             let start = Instant::now();
             pool.install(|| {
-                black_box(read_data(&datamap, file.path()).unwrap());
+                black_box(read_data(&datamap, file.path(), false).unwrap());
             });
             samples.push(start.elapsed());
         }

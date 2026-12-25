@@ -518,7 +518,7 @@ impl QuestionBuilder {
                         AnyValue::UInt32(1),
                         AnyValue::UInt32(size.saturating_add(1)),
                     )?;
-                    let response = Response::new(Some(range), Vec::new());
+                    let response = Response::new(Some(range), Vec::new())?;
                     *output.response_mut() = response;
                     if size > width {
                         warnings.push(Warning {
@@ -750,7 +750,7 @@ impl ResponseBuilder {
 
         // note: the 'special' flag is ignored for code value for now
         // TODO: MAKE IT NOT IGNORED!
-        Ok(Response::new(range, values))
+        Response::new(range, values).map_err(anyhow::Error::from)
     }
 
     fn build_literal_category(

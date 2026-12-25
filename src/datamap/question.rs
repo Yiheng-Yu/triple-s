@@ -163,6 +163,20 @@ impl QuestionOptions {
         self
     }
 
+    /// Add response code.
+    /// 
+    /// Will overwrite exiting response code entries of the same `value` field
+    pub fn add_code(mut self, value: AnyValue<'static>, label: Option<&str>, filter: Option<&str>, score: Option<f64>) -> Self {
+        let code = Code::new(
+            value,
+            label.unwrap_or(""),
+            filter,
+            score
+        );
+        self.values.push(code);
+        self
+    }
+
     /// Creates [`Question`] from current instance.
     ///
     /// ```rust
@@ -173,7 +187,7 @@ impl QuestionOptions {
     /// # Ok::<(), anyhow::Error>(())
     /// ```
     pub fn finish(self) -> Result<Question> {
-        let response = Response::new(None, self.values);
+        let response = Response::new(None, self.values)?;
 
         Ok(Question {
             index: self.index,
@@ -500,13 +514,17 @@ impl Question {
     /// # Examples
     ///
     /// ```rust
-    /// use triple_s::question::QuestionOptions;
+    /// use triple_s::{
+    ///     question::QuestionOptions,
+    ///     response::Response,
+    ///     response::Code,
+    /// };
     ///
     /// let mut question = QuestionOptions::new("Q1").finish()?;
-    /// *question.response_mut() = triple_s::response::Response::new(
+    /// *question.response_mut() = Response::new(
     ///     None,
-    ///     vec![triple_s::response::Code::new_unsigned(1, "Yes", None, None)],
-    /// );
+    ///     vec![Code::new_unsigned(1, "Yes", None, None)],
+    /// )?;
     /// assert_eq!(question.response().values().len(), 1);
     /// # Ok::<(), anyhow::Error>(())
     /// ```
@@ -621,7 +639,7 @@ impl Question {
         })
     }
 
-    /// Append a new [ `Code` ] to existing instance.
+    /// Append a new [`Code`] to existing instance.
     ///
     /// Raises error if already exists items with same `value` field.
     pub fn add_value(&mut self, value: Code) -> Result<()> {
@@ -1116,7 +1134,7 @@ impl Question {
     /// Serialises the question as a Triple-S XML `<variable>` element.
     /// Returns an error if its response definition cannot be serialised.
     pub fn to_xml(&self) -> Result<String> {
-        let mut writer = Writer::new_with_indent(Vec::new(), b' ', 2);
+        let mut writer = Writer::new_with_indent(Vec::new(), ' ', 2);
         self.write_xml(&mut writer)?;
         String::from_utf8(writer.into_inner()).map_err(anyhow::Error::from)
     }
@@ -1742,7 +1760,7 @@ impl Question {
         self.to_xml().map_err(py_value_error)
     }
 
-    /// Create new [ `Question` ] instance from dictionary with following keys and
+    /// Create new [`Question`] instance from dictionary with following keys and
     /// values:
     ///
     /// `'index'` (int|None, *optional*): index of a question, default 1,
