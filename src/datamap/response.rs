@@ -13,10 +13,10 @@ use polars::prelude::*;
 use polars_core::prelude::{AnyValue, DataType};
 #[cfg(feature = "pyo3")]
 use pyo3::{
+    IntoPyObjectExt,
     exceptions,
     prelude::*,
     types::{PyDict, PyFloat, PyInt, PySlice, PyString, PyTuple},
-    IntoPyObjectExt,
 };
 use quick_xml::{events::BytesText, writer::Writer};
 
@@ -24,7 +24,7 @@ use crate::{
     datamap::{QuestionType, Text},
     error::{self, InvalidArg, MissingAttributeError, TypeMismatch, UnsupportedFeature},
     prelude::DeepCopy,
-    utils::{lock_it_up, ArcLock},
+    utils::{ArcLock, lock_it_up},
 };
 #[cfg(feature = "pyo3")]
 use crate::{
@@ -209,7 +209,7 @@ impl Response {
                 } else if !value_unique.insert(entry.value.read().str_value()) {
                     Err(InvalidArg::new(format!(
                         "Duplicated code value: '{}'",
-                        entry.value.read().to_string()
+                        entry.value.read()
                     )))
                 } else {
                     Ok(lock_it_up(entry))
@@ -258,15 +258,19 @@ impl Response {
     /// response.add_value(Code::new_unsigned(1, "Label A", None, Some(0.5)))?;
     ///
     /// // cannot add new code with different variant:
-    /// assert!(response
-    ///     .add_value(Code::new_signed(2, "Label A", None, Some(0.5)))
-    ///     .is_err());
+    /// assert!(
+    ///     response
+    ///         .add_value(Code::new_signed(2, "Label A", None, Some(0.5)))
+    ///         .is_err()
+    /// );
     ///
     /// // cannot add new code with same `code` field,
     /// // use `set_value` instaed
-    /// assert!(response
-    ///     .add_value(Code::new_unsigned(1, "Label B", None, Some(0.5)))
-    ///     .is_err());
+    /// assert!(
+    ///     response
+    ///         .add_value(Code::new_unsigned(1, "Label B", None, Some(0.5)))
+    ///         .is_err()
+    /// );
     ///
     /// Ok::<(), triple_s::error::InvalidArg>(())
     /// ```
@@ -307,9 +311,11 @@ impl Response {
     /// println!("Total amount of values: {}", response.values().len());
     ///
     /// // cannot add new code with different variant:
-    /// assert!(response
-    ///     .set_value(Code::new_signed(2, "Label A", None, Some(0.5)))
-    ///     .is_err());
+    /// assert!(
+    ///     response
+    ///         .set_value(Code::new_signed(2, "Label A", None, Some(0.5)))
+    ///         .is_err()
+    /// );
     ///
     /// // overwrites existing item in `Response::values`,
     /// response.set_value(Code::new_unsigned(1, "Label B", None, Some(0.5)))?;
@@ -399,7 +405,7 @@ impl Response {
     /// // **hint: you can use [Option::flatten] to get rid of Option<Option<T>>
     /// assert_eq!(filter, Some(None));
     /// assert_eq!(score, Some(Some(1.3)));
-    /// 
+    ///
     /// # Ok::<(), triple_s::error::InvalidArg>(())
     /// ```
     pub fn with_value_read<R>(&self, index: usize, f: impl FnOnce(&Code) -> R) -> Option<R> {
@@ -432,7 +438,7 @@ impl Response {
     /// let _ = instance.with_value_write(0, |code| *code.score_mut() = Some(2.3));
     /// let score = instance.with_value_read(0, |code| code.score());
     /// assert_eq!(score.flatten(), Some(2.3));
-    /// 
+    ///
     /// # Ok::<(), triple_s::error::InvalidArg>(())
     /// ```
     pub fn with_value_write<R>(
@@ -2220,9 +2226,11 @@ mod test {
     fn test_write_character_response_error() {
         let response = Response::new(None, Vec::new()).unwrap();
         let mut writer = Writer::new(Vec::new());
-        assert!(response
-            .write_xml(&mut writer, QuestionType::Character)
-            .is_err());
+        assert!(
+            response
+                .write_xml(&mut writer, QuestionType::Character)
+                .is_err()
+        );
     }
 
     #[test]
@@ -2379,30 +2387,38 @@ mod test {
             AnyValue::UInt32(3)
         );
 
-        assert!(AnyValue::Int32(-1)
-            .try_strict_cast(&DataType::UInt32)
-            .is_err());
+        assert!(
+            AnyValue::Int32(-1)
+                .try_strict_cast(&DataType::UInt32)
+                .is_err()
+        );
         assert_eq!(
             AnyValue::Float64(3.0001)
                 .try_strict_cast(&DataType::UInt32)
                 .unwrap(),
             AnyValue::UInt32(3)
         );
-        assert!(AnyValue::StringOwned("".into())
-            .try_strict_cast(&DataType::UInt32)
-            .is_err());
+        assert!(
+            AnyValue::StringOwned("".into())
+                .try_strict_cast(&DataType::UInt32)
+                .is_err()
+        );
         assert_eq!(
             AnyValue::StringOwned("3.00".into())
                 .try_strict_cast(&DataType::UInt32)
                 .unwrap(),
             AnyValue::UInt32(3)
         );
-        assert!(AnyValue::StringOwned("what".into())
-            .try_strict_cast(&DataType::UInt32)
-            .is_err());
-        assert!(AnyValue::StringOwned("hi".into())
-            .try_strict_cast(&DataType::UInt32)
-            .is_err());
+        assert!(
+            AnyValue::StringOwned("what".into())
+                .try_strict_cast(&DataType::UInt32)
+                .is_err()
+        );
+        assert!(
+            AnyValue::StringOwned("hi".into())
+                .try_strict_cast(&DataType::UInt32)
+                .is_err()
+        );
     }
 
     #[test]
@@ -2462,21 +2478,27 @@ mod test {
                 .unwrap(),
             AnyValue::Int32(3)
         );
-        assert!(AnyValue::StringOwned("".into())
-            .try_strict_cast(&DataType::Int32)
-            .is_err());
+        assert!(
+            AnyValue::StringOwned("".into())
+                .try_strict_cast(&DataType::Int32)
+                .is_err()
+        );
         assert_eq!(
             AnyValue::StringOwned("3.00".into())
                 .try_strict_cast(&DataType::Int32)
                 .unwrap(),
             AnyValue::Int32(3)
         );
-        assert!(AnyValue::StringOwned("what".into())
-            .try_strict_cast(&DataType::Int32)
-            .is_err());
-        assert!(AnyValue::StringOwned("hi".into())
-            .try_strict_cast(&DataType::Int32)
-            .is_err());
+        assert!(
+            AnyValue::StringOwned("what".into())
+                .try_strict_cast(&DataType::Int32)
+                .is_err()
+        );
+        assert!(
+            AnyValue::StringOwned("hi".into())
+                .try_strict_cast(&DataType::Int32)
+                .is_err()
+        );
     }
 
     #[test]
@@ -2530,15 +2552,21 @@ mod test {
             AnyValue::Float64(-3.1415926)
         );
 
-        assert!(AnyValue::StringOwned("".into())
-            .try_strict_cast(&DataType::Float64)
-            .is_err());
-        assert!(AnyValue::StringOwned("what".into())
-            .try_strict_cast(&DataType::Float64)
-            .is_err());
-        assert!(AnyValue::StringOwned("hi".into())
-            .try_strict_cast(&DataType::Float64)
-            .is_err());
+        assert!(
+            AnyValue::StringOwned("".into())
+                .try_strict_cast(&DataType::Float64)
+                .is_err()
+        );
+        assert!(
+            AnyValue::StringOwned("what".into())
+                .try_strict_cast(&DataType::Float64)
+                .is_err()
+        );
+        assert!(
+            AnyValue::StringOwned("hi".into())
+                .try_strict_cast(&DataType::Float64)
+                .is_err()
+        );
     }
 
     #[test]

@@ -88,7 +88,7 @@
 //! let path_data: &str = "path/to/the/data.asc";
 //!
 //! // Read both the datamap and respondent data.
-//! let survey = read_triple_s(path_datamap, Some(path_data), false)?;  // turn off progress bar
+//! let survey = read_triple_s(path_datamap, Some(path_data), false)?; // turn off progress bar
 //!
 //! # Ok::<(), anyhow::Error>(())
 //! ```
@@ -243,7 +243,7 @@ pub fn read_triple_s(path_sss: impl AsRef<Path>) -> Result<Survey> {
 ///     Otherwise, reads only the datamap.
 /// `show_progress`:
 ///     toggle on/ off to print progress bar
-/// 
+///
 /// Returns:
 /// [`Survey`] containing the datamap and respondent data. Without `path_data`,
 /// its [`SurveyData`] is empty.
@@ -444,10 +444,12 @@ mod triple_s {
         py: Python<'_>,
         path_datamap: &str,
         path_data: Option<&str>,
-        show_progress: Option<bool>
+        show_progress: Option<bool>,
     ) -> PyResult<Survey> {
         let show_progress = show_progress.unwrap_or(true);
-        py.detach(|| read_triple_s(path_datamap, path_data, show_progress).map_err(|err| err.into()))
+        py.detach(|| {
+            read_triple_s(path_datamap, path_data, show_progress).map_err(|err| err.into())
+        })
     }
 
     /// Reads .asc or .csv datafile with datamap provided.
@@ -472,7 +474,7 @@ mod triple_s {
         py: Python<'_>,
         datamap: Datamap,
         path_data: &str,
-        show_progress: Option<bool>
+        show_progress: Option<bool>,
     ) -> PyResult<SurveyData> {
         let show_progress = show_progress.unwrap_or(true);
         py.detach(|| {

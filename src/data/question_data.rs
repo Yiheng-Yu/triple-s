@@ -514,10 +514,7 @@ impl QuestionData {
         content.push(("label", self.py_get_label().__repr__()));
 
         // question responses
-        let response_repr = self.datamap()
-            .response()
-            .__repr__()
-            .replace("\n", "\n  "); // manual indentation;
+        let response_repr = self.datamap().response().__repr__().replace("\n", "\n  "); // manual indentation;
         content.push(("response_label", response_repr));
 
         // No. rows

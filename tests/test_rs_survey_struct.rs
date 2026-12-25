@@ -22,10 +22,11 @@ fn get_survey_struct() -> Survey {
 
 fn read_stack_overflow() -> Survey {
     read_triple_s(
-        PATH_STACK_OVERFLOW_DATAMAP, 
+        PATH_STACK_OVERFLOW_DATAMAP,
         Some(PATH_STACK_OVERFLOW_DATA),
-        false
-    ).unwrap()
+        false,
+    )
+    .unwrap()
 }
 
 #[test]

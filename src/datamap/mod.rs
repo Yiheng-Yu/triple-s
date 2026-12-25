@@ -43,7 +43,7 @@ const BATCH_SIZE: usize = 4096; // no. rows when writing to paquet cache
 ///
 /// This `read_data` function will stream data into a temporary parquet cache file (`.parquet`) to be
 /// used later. Keep the returned [`SurveyData`] alive while using its cache.
-/// 
+///
 /// `show_progress`: toggle on/ off to show progress bar.
 ///
 /// ```no_run
@@ -63,7 +63,7 @@ const BATCH_SIZE: usize = 4096; // no. rows when writing to paquet cache
 /// ```
 #[cfg(not(feature = "datamap-only"))]
 pub fn read_data(
-    datamap: &Datamap, 
+    datamap: &Datamap,
     path_data: impl AsRef<Path>,
     show_progress: bool,
 ) -> PolarsResult<SurveyData> {

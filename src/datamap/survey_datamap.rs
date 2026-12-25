@@ -249,14 +249,14 @@ impl Datamap {
 
     /// Add a question to the current [`Datamap`] instance
     ///
-    /// Would overwrite existing item if question with the same name already exists. 
+    /// Would overwrite existing item if question with the same name already exists.
     /// Name matching is case insensitive.
     pub fn add_question(&mut self, question: Question) {
         self.record_mut().add_question(question);
     }
 
     /// Add multiple questions to the current [`Datamap`] instance.
-    pub fn add_questions(&mut self, questions: impl IntoIterator<Item=Question>) {
+    pub fn add_questions(&mut self, questions: impl IntoIterator<Item = Question>) {
         self.record.add_questions(questions)
     }
 
@@ -509,15 +509,15 @@ impl Datamap {
     }
 
     /// Add question to the current datamap
-    /// 
+    ///
     /// Will overwide existing questions if they share the same question name.
-    #[pyo3(name="add_question")]
+    #[pyo3(name = "add_question")]
     fn py_add_question(&mut self, question: Question) {
         self.add_question(question)
     }
 
     /// Add multiple questions to the current datamap
-    #[pyo3(name="add_questions")]
+    #[pyo3(name = "add_questions")]
     fn py_add_questions(&mut self, questions: Vec<Question>) {
         self.add_questions(questions)
     }

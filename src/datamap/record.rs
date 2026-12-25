@@ -17,10 +17,10 @@ use parking_lot::{ArcRwLockReadGuard, RawRwLock, RwLockReadGuard, RwLockWriteGua
 use polars::{frame::row::Row, prelude::*};
 #[cfg(feature = "pyo3")]
 use pyo3::{
+    IntoPyObjectExt,
     exceptions,
     prelude::*,
     types::{PyDict, PySlice, PyTuple},
-    IntoPyObjectExt,
 };
 use quick_xml::Writer;
 #[cfg(not(feature = "datamap-only"))]
@@ -29,14 +29,14 @@ use strum::{EnumIter, EnumString};
 
 #[cfg(feature = "pyo3")]
 use crate::utils::{extract_indicies, get_type_name, normalize_py_index, py_value_error};
-#[cfg(not(feature = "datamap-only"))]
-use crate::{datamap::parsing::ResponseParser, error, utils::TextReader};
 use crate::{
+    Question,
     error::InvalidArg,
     prelude::{DeepCopy, Flag},
-    utils::{lock_it_up, ArcLock},
-    Question,
+    utils::{ArcLock, lock_it_up},
 };
+#[cfg(not(feature = "datamap-only"))]
+use crate::{datamap::parsing::ResponseParser, error, utils::TextReader};
 
 /// Flags that collects all allowed values of `format` attribute of a `<record>`
 /// element. This is used to indicate types of the data the current datamap file
@@ -343,7 +343,7 @@ impl Record {
     /// # Example
     /// ```rust
     /// # use triple_s::{Record, QuestionOptions};
-    /// 
+    ///
     /// let questions = [
     ///     QuestionOptions::new("Q1").finish()?,
     ///     QuestionOptions::new("Q2").finish()?,
@@ -372,19 +372,14 @@ impl Record {
     /// in the current collection.
     #[cfg(not(feature = "datamap-only"))]
     pub fn schema(&self) -> Schema {
-        let iterator = self
-            .content()
-            .clone()
-            .into_iter()
-            .filter_map(|question| {
-                let question = question.read();
-                if question.is_none_type() {
-                    None
-                } else {
-                    Some((question.name().into(), question.polars_dtype()))
-                }
-            })
-            .into_iter();
+        let iterator = self.content().clone().into_iter().filter_map(|question| {
+            let question = question.read();
+            if question.is_none_type() {
+                None
+            } else {
+                Some((question.name().into(), question.polars_dtype()))
+            }
+        });
         Schema::from_iter(iterator)
     }
 

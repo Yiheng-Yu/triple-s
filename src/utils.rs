@@ -5,7 +5,7 @@ use std::{io::Read, sync::Arc};
 use anyhow::{Context, Result};
 use encoding_rs::UTF_8;
 use encoding_rs_io::{DecodeReaderBytes, DecodeReaderBytesBuilder};
-use parking_lot::{RwLock};
+use parking_lot::RwLock;
 #[cfg(feature = "pyo3")]
 use polars::{datatypes::AnyValue, frame::DataFrame};
 #[cfg(feature = "pyo3")]

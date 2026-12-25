@@ -209,7 +209,6 @@ fn test_survey_crosstab_multi_code_as_row() {
         )
         .unwrap();
 
-
     assert_eq!(
         row_to_vec(stats.get_row(0).unwrap()),
         vec!["Total", "6", "1", "2", "3"]

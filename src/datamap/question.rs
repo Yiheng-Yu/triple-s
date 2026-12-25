@@ -164,15 +164,16 @@ impl QuestionOptions {
     }
 
     /// Add response code.
-    /// 
+    ///
     /// Will overwrite exiting response code entries of the same `value` field
-    pub fn add_code(mut self, value: AnyValue<'static>, label: Option<&str>, filter: Option<&str>, score: Option<f64>) -> Self {
-        let code = Code::new(
-            value,
-            label.unwrap_or(""),
-            filter,
-            score
-        );
+    pub fn add_code(
+        mut self,
+        value: AnyValue<'static>,
+        label: Option<&str>,
+        filter: Option<&str>,
+        score: Option<f64>,
+    ) -> Self {
+        let code = Code::new(value, label.unwrap_or(""), filter, score);
         self.values.push(code);
         self
     }
@@ -516,15 +517,12 @@ impl Question {
     /// ```rust
     /// use triple_s::{
     ///     question::QuestionOptions,
-    ///     response::Response,
-    ///     response::Code,
+    ///     response::{Code, Response},
     /// };
     ///
     /// let mut question = QuestionOptions::new("Q1").finish()?;
-    /// *question.response_mut() = Response::new(
-    ///     None,
-    ///     vec![Code::new_unsigned(1, "Yes", None, None)],
-    /// )?;
+    /// *question.response_mut() =
+    ///     Response::new(None, vec![Code::new_unsigned(1, "Yes", None, None)])?;
     /// assert_eq!(question.response().values().len(), 1);
     /// # Ok::<(), anyhow::Error>(())
     /// ```

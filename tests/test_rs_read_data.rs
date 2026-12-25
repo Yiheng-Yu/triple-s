@@ -38,7 +38,8 @@ fn test_csv_and_fixed_examples_load_equivalent_responses() {
     let csv_data = read_data(&csv, "tests/sss-examples/sss-2.0/example2.csv", false).unwrap();
 
     let fixed = read_datamap("tests/sss-examples/sss-2.0/example1.sss").unwrap();
-    let fixed_data = read_data(&fixed, "tests/sss-examples/sss-2.0/example1.asc", false).unwrap();
+    let fixed_data =
+        read_data(&fixed, "tests/sss-examples/sss-2.0/example1.asc", false).unwrap();
 
     let csv = csv_data.to_polars().unwrap();
     let fixed = fixed_data.to_polars().unwrap();
@@ -211,7 +212,9 @@ fn test_parallel_scanners_preserve_respondents() {
                 .num_threads(threads)
                 .build()
                 .unwrap();
-            let data = pool.install(|| read_data(&datamap, file.path(), false)).unwrap();
+            let data = pool
+                .install(|| read_data(&datamap, file.path(), false))
+                .unwrap();
             let frame = data.to_polars().unwrap();
             assert_eq!(frame.height(), 2200);
             for i in 0..2200 {

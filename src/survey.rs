@@ -555,8 +555,8 @@ impl Survey {
 
         let target_columns = args
             .columns
-            .into_iter()
-            .map(|colname| operation::find_column_name(&all_question_names, *colname))
+            .iter()
+            .map(|colname| operation::find_column_name(&all_question_names, colname))
             .collect::<PolarsResult<Vec<&str>>>()?;
 
         self.crosstab_internal(
@@ -589,7 +589,7 @@ impl Survey {
                 .value_counts_internal(normalise, label_options);
         }
 
-        let mut headers = target_columns.into_iter();
+        let mut headers = target_columns.iter();
         // ..then creating crosstabs
         let first = match headers.next() {
             None => DataFrame::empty().lazy(),
@@ -760,7 +760,7 @@ impl Survey {
         let columns = columns
             .map(|cols| {
                 cols.iter()
-                    .map(|name| operation::find_column_name(&question_names_ref, *name))
+                    .map(|name| operation::find_column_name(&question_names_ref, name))
                     .collect::<PolarsResult<Vec<&str>>>()
             })
             .transpose()?
@@ -769,7 +769,7 @@ impl Survey {
         let ignore = ignore
             .map(|cols| {
                 cols.iter()
-                    .map(|name| operation::find_column_name(&question_names_ref, *name))
+                    .map(|name| operation::find_column_name(&question_names_ref, name))
                     .collect::<PolarsResult<Vec<&str>>>()
             })
             .transpose()?
