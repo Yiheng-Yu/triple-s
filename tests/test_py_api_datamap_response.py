@@ -14,11 +14,14 @@ def response():
     )
 
 
-@pytest.mark.parametrize("index, label, filter, score", [
-    (0, "haha", None, None),
-    (1, "yes", None, 3.2),
-    (2, "", "filter", -5.5),
-])
+@pytest.mark.parametrize(
+    "index, label, filter, score",
+    [
+        (0, "haha", None, None),
+        (1, "yes", None, 3.2),
+        (2, "", "filter", -5.5),
+    ],
+)
 def test_response_initial_code_metadata(response, index, label, filter, score):
     code = response[index]
     assert code.label.value == label
@@ -80,9 +83,7 @@ def test_add_duplicate_and_set_existing_code(response):
     assert existing.label.value == "updated"
 
 
-@pytest.mark.parametrize(
-    "index, expected", [(0, 1), (1, 2), (2, 5), (-1, 5), (-2, 2), (-3, 1)]
-)
+@pytest.mark.parametrize("index, expected", [(0, 1), (1, 2), (2, 5), (-1, 5), (-2, 2), (-3, 1)])
 def test_response_getitem_integer(response, index, expected):
     result = response[index]
     assert isinstance(result, Code)
@@ -157,9 +158,15 @@ def test_response_getitem_slice_shares_codes(response):
     assert len(response.values) == 3
 
 
-@pytest.mark.parametrize("factory, value", [
-    (Code.unsigned, 2), (Code.signed, -2), (Code.float, 2.5), (Code.string, "A"),
-])
+@pytest.mark.parametrize(
+    "factory, value",
+    [
+        (Code.unsigned, 2),
+        (Code.signed, -2),
+        (Code.float, 2.5),
+        (Code.string, "A"),
+    ],
+)
 def test_code_factory_fields_and_mutation(factory, value):
     code = factory(value, label="Label", filter="Q1", score=1.5)
     assert code.value == value
@@ -184,12 +191,15 @@ def test_code_direct_construction_is_unsupported():
         Code(1, None, None, None)
 
 
-@pytest.mark.parametrize("factory, value, lookup, missing", [
-    (Code.unsigned, 2, 2.0, "2"),
-    (Code.signed, -2, -2.0, "-2"),
-    (Code.float, 2.0, 2, "2"),
-    (Code.string, "2", "2", 2),
-])
+@pytest.mark.parametrize(
+    "factory, value, lookup, missing",
+    [
+        (Code.unsigned, 2, 2.0, "2"),
+        (Code.signed, -2, -2.0, "-2"),
+        (Code.float, 2.0, 2, "2"),
+        (Code.string, "2", "2", 2),
+    ],
+)
 def test_response_get_value_lookup_and_shared_mutation(factory, value, lookup, missing):
     response = Response(values=[factory(value, "Original")])
     found = response.get_value(lookup)
@@ -209,10 +219,12 @@ def test_response_get_value_rejects_invalid_types(response, value):
 @pytest.mark.parametrize("as_objects", [False, True])
 def test_response_from_dict_range_and_mixed_codes(as_objects):
     bounds = DataRange.unsigned(0, 5) if as_objects else {"start": 0, "end": 5}
-    response = Response.from_dict({
-        "range": bounds,
-        "values": [Code.unsigned(1, "One"), {"value": 2, "label": "Two"}],
-    })
+    response = Response.from_dict(
+        {
+            "range": bounds,
+            "values": [Code.unsigned(1, "One"), Code.unsigned(**{"value": 2, "label": "Two"})],
+        }
+    )
     assert response.range == DataRange.unsigned(0, 5)
     assert isinstance(response.values, tuple)
     assert [code.value for code in response.values] == [1, 2]
@@ -223,8 +235,7 @@ def test_response_from_dict_range_and_mixed_codes(as_objects):
     assert empty.response_label == {}
 
 
-@pytest.mark.parametrize("content", [{"range": "invalid"}, {"values": None},
-                                      {"values": [42]}])
+@pytest.mark.parametrize("content", [{"range": "invalid"}, {"values": None}, {"values": [42]}])
 def test_response_from_dict_rejects_invalid_children(content):
     with pytest.raises(TypeError):
         Response.from_dict(content)

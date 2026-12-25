@@ -73,7 +73,7 @@
 //! let mut datamap = read_datamap(path)?;
 //!
 //! let path_data = "path/to/datafile.asc";
-//! let data = read_data(&datamap, path_data)?;
+//! let data = read_data(&datamap, path_data, false)?;
 //!
 //! # Ok::<(), anyhow::Error>(())
 //! ```
@@ -88,7 +88,7 @@
 //! let path_data: &str = "path/to/the/data.asc";
 //!
 //! // Read both the datamap and respondent data.
-//! let survey = read_triple_s(path_datamap, Some(path_data))?;
+//! let survey = read_triple_s(path_datamap, Some(path_data), false)?;  // turn off progress bar
 //!
 //! # Ok::<(), anyhow::Error>(())
 //! ```
@@ -241,7 +241,9 @@ pub fn read_triple_s(path_sss: impl AsRef<Path>) -> Result<Survey> {
 ///     path to the `.asc` or `.csv` data file that pairs with.
 ///     if provided, loads respondent data and updates the record's source metadata.
 ///     Otherwise, reads only the datamap.
-///
+/// `show_progress`:
+///     toggle on/ off to print progress bar
+/// 
 /// Returns:
 /// [`Survey`] containing the datamap and respondent data. Without `path_data`,
 /// its [`SurveyData`] is empty.
@@ -249,6 +251,7 @@ pub fn read_triple_s(path_sss: impl AsRef<Path>) -> Result<Survey> {
 pub fn read_triple_s(
     path_sss: impl AsRef<Path>,
     path_data: Option<impl AsRef<Path>>,
+    show_progress: bool,
 ) -> Result<Survey> {
     log::info!("Reading datamap..");
     let mut datamap = read_datamap(path_sss)?;
@@ -258,7 +261,7 @@ pub fn read_triple_s(
         Some(path_data) => {
             log::info!("Loading data..");
             let path_data = path_data.as_ref();
-            let data = read_data(&datamap, path_data)?;
+            let data = read_data(&datamap, path_data, show_progress)?;
             datamap
                 .record_mut()
                 ._set_href(Some(path_data.to_string_lossy().into_owned()));
@@ -424,6 +427,7 @@ mod triple_s {
     ///
     /// Keyword Arguments:
     ///     path_data (str, *optional*): path to the `.asc` or `.csv` data file.
+    ///     show_progress (bool, *optional*): toggle on to show progress bar, default `True`
     ///
     /// Returns:
     ///     Survey: [`Survey`] containing `datamap` and `data`. If `path_data` is omitted,
@@ -432,15 +436,18 @@ mod triple_s {
         name="read_triple_s", 
         signature=(
             path_datamap: "str", 
-            path_data:"str"=None
+            path_data:"str"=None,
+            show_progress:"bool"=true
         )
     )]
     pub fn py_read_triple_s(
         py: Python<'_>,
         path_datamap: &str,
         path_data: Option<&str>,
+        show_progress: Option<bool>
     ) -> PyResult<Survey> {
-        py.detach(|| read_triple_s(path_datamap, path_data).map_err(|err| err.into()))
+        let show_progress = show_progress.unwrap_or(true);
+        py.detach(|| read_triple_s(path_datamap, path_data, show_progress).map_err(|err| err.into()))
     }
 
     /// Reads .asc or .csv datafile with datamap provided.
@@ -448,6 +455,8 @@ mod triple_s {
     /// Args:
     ///     datamap (Datamap): datamap used to read the data.
     ///     path_data (str): path to the .csv or .asc data file.
+    /// Kwargs:
+    ///     show_progress (bool, *optional*): toggle on to show progress bar, default `True`
     ///
     /// Returns:
     ///     SurveyData: The loaded respondent data.
@@ -455,16 +464,19 @@ mod triple_s {
         name="read_data",
         signature=(
             datamap: "Datamap",
-            path_data: "str"
+            path_data: "str",
+            show_progress: "bool"=true
         )
     )]
     pub fn py_read_data(
         py: Python<'_>,
         datamap: Datamap,
         path_data: &str,
+        show_progress: Option<bool>
     ) -> PyResult<SurveyData> {
+        let show_progress = show_progress.unwrap_or(true);
         py.detach(|| {
-            crate::datamap::read_data(&datamap, path_data)
+            crate::datamap::read_data(&datamap, path_data, show_progress)
                 .map_err(|err| crate::utils::py_value_error(err.into()))
         })
     }

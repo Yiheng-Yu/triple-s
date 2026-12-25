@@ -20,7 +20,7 @@ let survey = triple_s::Survey::empty();
 With the default feature set, the corresponding forms accept respondent data:
 
 ```ignore
-let survey = triple_s::read_triple_s("survey.sss", Some("survey.asc"))?;
+let survey = triple_s::read_triple_s("survey.sss", Some("survey.asc"), false)?;
 let survey = triple_s::Survey::new(datamap, survey_data);
 let survey = triple_s::Survey::empty();
 ```

@@ -43,6 +43,8 @@ const BATCH_SIZE: usize = 4096; // no. rows when writing to paquet cache
 ///
 /// This `read_data` function will stream data into a temporary parquet cache file (`.parquet`) to be
 /// used later. Keep the returned [`SurveyData`] alive while using its cache.
+/// 
+/// `show_progress`: toggle on/ off to show progress bar.
 ///
 /// ```no_run
 /// use triple_s::{read_data, read_datamap};
@@ -51,7 +53,7 @@ const BATCH_SIZE: usize = 4096; // no. rows when writing to paquet cache
 /// let datamap = read_datamap("path/to/datamap.sss")?;
 ///
 /// // then load the data later
-/// let survey_data = read_data(&datamap, "new/data/path.asc")?; // loads data
+/// let survey_data = read_data(&datamap, "new/data/path.asc", false)?; // loads data
 ///
 /// // Export to poalrs dataframe
 /// let df = survey_data.to_polars()?;
@@ -60,7 +62,11 @@ const BATCH_SIZE: usize = 4096; // no. rows when writing to paquet cache
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[cfg(not(feature = "datamap-only"))]
-pub fn read_data(datamap: &Datamap, path_data: impl AsRef<Path>) -> PolarsResult<SurveyData> {
+pub fn read_data(
+    datamap: &Datamap, 
+    path_data: impl AsRef<Path>,
+    show_progress: bool,
+) -> PolarsResult<SurveyData> {
     let path_data = path_data.as_ref();
     let path_string = path_data.to_string_lossy(); // for logging error
 
@@ -86,7 +92,7 @@ pub fn read_data(datamap: &Datamap, path_data: impl AsRef<Path>) -> PolarsResult
     let mut batch_buffer = Vec::with_capacity(BATCH_SIZE);
 
     let row_scan = record
-        .scan_data_file(path_data, &data_format)
+        .scan_data_file(path_data, &data_format, show_progress)
         .map_err(|err| PolarsError::ComputeError(format!("{:?}", err).into()))
         .with_context(|| format!("When trying to read data from: '{}'", path_string))?;
 

@@ -48,6 +48,10 @@ Methods
 
 .. automethod:: Datamap.get(question_name: str) -> Question | None
 
+.. automethod:: Datamap.add_question(question: Question) -> None
+
+.. automethod:: Datamap.add_questions(questions: Sequence[Question]) -> None
+
 .. raw:: html
 
    <div class="separator">Create instance</div>

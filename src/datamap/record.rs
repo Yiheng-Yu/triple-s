@@ -17,10 +17,10 @@ use parking_lot::{ArcRwLockReadGuard, RawRwLock, RwLockReadGuard, RwLockWriteGua
 use polars::{frame::row::Row, prelude::*};
 #[cfg(feature = "pyo3")]
 use pyo3::{
-    IntoPyObjectExt,
     exceptions,
     prelude::*,
     types::{PyDict, PySlice, PyTuple},
+    IntoPyObjectExt,
 };
 use quick_xml::Writer;
 #[cfg(not(feature = "datamap-only"))]
@@ -29,14 +29,14 @@ use strum::{EnumIter, EnumString};
 
 #[cfg(feature = "pyo3")]
 use crate::utils::{extract_indicies, get_type_name, normalize_py_index, py_value_error};
-use crate::{
-    Question,
-    error::InvalidArg,
-    prelude::{DeepCopy, Flag},
-    utils::{ArcLock, lock_it_up},
-};
 #[cfg(not(feature = "datamap-only"))]
 use crate::{datamap::parsing::ResponseParser, error, utils::TextReader};
+use crate::{
+    error::InvalidArg,
+    prelude::{DeepCopy, Flag},
+    utils::{lock_it_up, ArcLock},
+    Question,
+};
 
 /// Flags that collects all allowed values of `format` attribute of a `<record>`
 /// element. This is used to indicate types of the data the current datamap file
@@ -173,7 +173,7 @@ impl Record {
         &mut self.data_format
     }
 
-    /// Collections of [ `Question` ] instances of a survey, this corresponds to the
+    /// Collections of [`Question`] instances of a survey, this corresponds to the
     /// lists of `<variable>` child nodes
     pub fn content(&self) -> RwLockReadGuard<'_, Vec<ArcLock<Question>>> {
         self.content.read()
@@ -195,6 +195,80 @@ impl Record {
 }
 
 impl Record {
+    /// Create an empty [`Record`] instance with default settings for putting data in.
+    ///
+    /// Field values:
+    ///
+    /// ident: `'A'`
+    /// skip: `None`
+    /// href: `None`
+    /// data_format: `None`
+    /// content: Vec::new()
+    ///
+    /// ```rust
+    /// use triple_s::Record;
+    ///
+    /// let record = Record::empty();
+    ///
+    /// // Field values
+    /// assert_eq!(record.ident(), &'A');
+    /// assert!(record.skip().is_none());
+    /// assert!(record.href().is_none());
+    /// assert!(record.data_format().is_none());
+    /// assert_eq!(record.content().len(), 0);
+    ///
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
+    pub fn empty() -> Self {
+        Self {
+            id: 'A',
+            skip: None,
+            href: None,
+            data_format: None,
+            content: lock_it_up(Vec::new()),
+        }
+    }
+
+    /// Check if current [`Record`] contains any [`Questions`]
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// use triple_s::{QuestionOptions, Record};
+    ///
+    /// let mut record = Record::empty();
+    /// assert_eq!(record.is_empty(), true);
+    ///
+    /// let question = QuestionOptions::new("Q1").finish()?;
+    /// record.add_question(question);
+    /// assert_eq!(record.is_empty(), false);
+    ///
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
+    pub fn is_empty(&self) -> bool {
+        self.content().is_empty()
+    }
+
+    /// Count total number of questions in the current record.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// use triple_s::{QuestionOptions, Record};
+    ///
+    /// let mut record = Record::empty();
+    /// assert_eq!(record.len(), 0);
+    ///
+    /// let question = QuestionOptions::new("Q1").finish()?;
+    /// record.add_question(question);
+    /// assert_eq!(record.len(), 1);
+    ///
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
+    pub fn len(&self) -> usize {
+        self.content().len()
+    }
+
     /// Get a question from it's name
     ///
     /// Used internally
@@ -218,17 +292,30 @@ impl Record {
     /// Name matching is case insensitive.
     pub fn remove_question(&mut self, question_name: &str) -> Option<ArcLock<Question>> {
         let upper_case = question_name.to_uppercase();
-        let index = self
+        let index_maybe = self
             .content_mut()
             .iter()
             .position(|item| item.read().name().to_uppercase() == upper_case);
 
-        index.map(|index| self.content_mut().remove(index))
+        index_maybe.map(|index| self.content_mut().remove(index))
     }
 
-    /// Add a question to the current [ `Record` ] instance
+    /// Add a question to the current [`Record`] instance
     ///
-    /// Would overwrite existing item if question with the same name already exists. Name matching is case insensitive.
+    /// Would overwrite existing item if question with the same name already exists.
+    /// Name matching is case insensitive.
+    ///
+    /// # Example
+    /// ```rust
+    /// # use triple_s::{Record, QuestionOptions};
+    ///
+    /// let question = QuestionOptions::new("Q1").finish()?;
+    /// let mut record = Record::empty();
+    /// record.add_question(question);
+    ///
+    /// assert_eq!(record.len(), 1);
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn add_question(&mut self, question: Question) {
         let query = question.name().to_uppercase();
         let mut content = self.content_mut();
@@ -249,6 +336,30 @@ impl Record {
                 content.push(lock_it_up(question));
             }
         }
+    }
+
+    /// Add multiple questions to the current [`Record`]
+    ///
+    /// # Example
+    /// ```rust
+    /// # use triple_s::{Record, QuestionOptions};
+    /// 
+    /// let questions = [
+    ///     QuestionOptions::new("Q1").finish()?,
+    ///     QuestionOptions::new("Q2").finish()?,
+    ///     QuestionOptions::new("Q3").finish()?,
+    /// ];
+    ///
+    /// let mut record = Record::empty();
+    /// record.add_questions(questions.into_iter());
+    ///
+    /// assert_eq!(record.len(), 3);
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
+    pub fn add_questions(&mut self, questions: impl IntoIterator<Item = Question>) {
+        questions
+            .into_iter()
+            .for_each(|item| self.add_question(item))
     }
 
     /// <div class="warning">
@@ -290,7 +401,7 @@ impl Record {
     /// Serialises the record and its questions as a Triple-S XML `<record>`
     /// element.
     pub fn to_xml(&self) -> Result<String> {
-        let mut writer = Writer::new_with_indent(Vec::new(), b' ', 2);
+        let mut writer = Writer::new_with_indent(Vec::new(), ' ', 2);
         self.write_xml(&mut writer)?;
         String::from_utf8(writer.into_inner()).map_err(anyhow::Error::from)
     }
@@ -336,6 +447,7 @@ impl Record {
         &self,
         path_data: &Path,
         data_format: &DataFormat,
+        show_pbar: bool,
     ) -> Result<Box<dyn Iterator<Item = Result<Row<'static>>> + '_>> {
         let file = File::open(path_data)
             .map_err(error::FileReadError::from)
@@ -358,16 +470,24 @@ impl Record {
             }
         }
 
-        let progress = ProgressBar::new_spinner()
-            .with_style(
-                ProgressStyle::with_template("{spinner:.cyan} Reading: {pos} responses")
-                    .unwrap(),
+        let progress = if show_pbar {
+            Some(
+                ProgressBar::new_spinner()
+                    .with_style(
+                        ProgressStyle::with_template(
+                            "{spinner:.cyan} Reading: {pos} responses",
+                        )
+                        .unwrap(),
+                    )
+                    .with_finish(indicatif::ProgressFinish::WithMessage("Done".into())),
             )
-            .with_finish(indicatif::ProgressFinish::WithMessage("Done".into()));
+        } else {
+            None
+        };
 
         match data_format {
-            DataFormat::Fixed => self.scan_fixed_width(reader, Some(progress)),
-            DataFormat::Csv => self.scan_csv(reader, Some(progress)),
+            DataFormat::Fixed => self.scan_fixed_width(reader, progress),
+            DataFormat::Csv => self.scan_csv(reader, progress),
         }
     }
 
@@ -663,7 +783,7 @@ impl Record {
     /// (Optional) path to the data file the current datamap ties to.
     ///
     /// This corresponds to the href attribute of a <record> element.
-    /// Setting it edits metadata only; use `read_data(datamap, path)` to load respondent data.
+    /// Setting it edits metadata only; use `read_data(datamap, path, show_progress)` to load respondent data.
     #[getter(href)]
     fn py_get_href(&self) -> PyResult<Option<&str>> {
         Ok(self.href())
@@ -691,7 +811,7 @@ impl Record {
         Ok(())
     }
 
-    /// Collections of [ `Question` ] instances of a survey, this corresponds to the
+    /// Collections of [`Question`] instances of a survey, this corresponds to the
     /// lists of `<variable>` child nodes
     #[getter(content)]
     fn py_get_content<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
@@ -728,7 +848,13 @@ impl Record {
     /// Total num of questions in the record. Also used by `len()`
     #[getter(num_questions)]
     fn py_get_num_questions(&self) -> usize {
-        self.question_names().len()
+        self.content().len()
+    }
+
+    /// Check if current [`Record`] contains any [`Questions`]
+    #[pyo3(name = "is_empty")]
+    fn py_is_empty(&self) -> bool {
+        self.is_empty()
     }
 
     fn __len__(&self) -> usize {
@@ -787,7 +913,7 @@ impl Record {
         Py::new(py, RecordIterator { content, index: 0 })
     }
 
-    /// Add a question to the current [ `Record` ] instance
+    /// Add a question to the current [`Record`] instance
     ///
     /// Would overwrite existing item if question with the same name already exists.
     ///
@@ -800,6 +926,19 @@ impl Record {
     fn py_add_question(&mut self, question: Question) -> PyResult<()> {
         let deepcopy = question.deepcopy();
         self.add_question(deepcopy);
+        Ok(())
+    }
+
+    /// Add multiple questions to the current [`Record`] instance
+    ///
+    /// Would overwrite existing item if question with the same name already exists.
+    ///
+    /// Args:
+    ///     question (Question): Question to append to the record.
+    #[pyo3(name = "add_questions")]
+    fn py_add_questions(&mut self, questions: Vec<Question>) -> PyResult<()> {
+        let questions = questions.into_iter().map(|item| item.deepcopy());
+        self.add_questions(questions);
         Ok(())
     }
 
@@ -823,7 +962,7 @@ impl Record {
     /// Create new instance from dictionary with the following keys:
     ///
     /// 'ident' (str|None, *optional*):
-    ///     id of the [ `Record` ] instance, default 'A'.
+    ///     id of the [`Record`] instance, default 'A'.
     ///
     /// 'href' (str|None, *optional*):
     ///     href,
@@ -935,12 +1074,12 @@ impl Record {
     #[staticmethod]
     #[pyo3(name = "empty")]
     fn py_empty() -> Self {
-        Self::default()
+        Self::empty()
     }
 
     /// Validate an `.asc` or `.csv` file without changing metadata or loading data.
     /// Invalid Unicode sequences become `�` (U+FFFD).
-    /// Use `read_data(datamap, path)` to load respondent data.
+    /// Use `read_data(datamap, path, show_progress)` to load respondent data.
     ///
     /// Args:
     ///     path (str): Path to an .asc or .csv respondent data file.

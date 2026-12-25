@@ -15,7 +15,7 @@ const PATH_DATAMAP_V2_0: &str = "tests/sss-examples/sss-2.0/example1.sss";
 const PATH_DATAFILE_V2_0: &str = "tests/sss-examples/sss-2.0/example1.asc";
 
 fn get_example_1() -> Survey {
-    read_triple_s(PATH_DATAMAP_V2_0, Some(PATH_DATAFILE_V2_0)).unwrap()
+    read_triple_s(PATH_DATAMAP_V2_0, Some(PATH_DATAFILE_V2_0), false).unwrap()
 }
 
 #[test]
@@ -28,17 +28,17 @@ fn test_read_survey() {
 #[test]
 fn test_create_parquet() {
     let datamap = read_datamap(PATH_DATAMAP_V2_0).unwrap();
-    let data = read_data(&datamap, PATH_DATAFILE_V2_0).unwrap();
+    let data = read_data(&datamap, PATH_DATAFILE_V2_0, false).unwrap();
     let _df = data.to_polars().unwrap();
 }
 
 #[test]
 fn test_csv_and_fixed_examples_load_equivalent_responses() {
     let csv = read_datamap("tests/sss-examples/sss-2.0/example2.sss").unwrap();
-    let csv_data = read_data(&csv, "tests/sss-examples/sss-2.0/example2.csv").unwrap();
+    let csv_data = read_data(&csv, "tests/sss-examples/sss-2.0/example2.csv", false).unwrap();
 
     let fixed = read_datamap("tests/sss-examples/sss-2.0/example1.sss").unwrap();
-    let fixed_data = read_data(&fixed, "tests/sss-examples/sss-2.0/example1.asc").unwrap();
+    let fixed_data = read_data(&fixed, "tests/sss-examples/sss-2.0/example1.asc", false).unwrap();
 
     let csv = csv_data.to_polars().unwrap();
     let fixed = fixed_data.to_polars().unwrap();
@@ -82,7 +82,7 @@ fn test_invalid_utf8_is_replaced_in_fixed_and_csv_data() {
 
         let record = datamap.record_mut();
         record.validate_data(file.path()).unwrap();
-        let data = read_data(&datamap, file.path()).unwrap();
+        let data = read_data(&datamap, file.path(), false).unwrap();
         let frame = data.to_polars().unwrap();
         assert_eq!(frame.height(), 3);
         assert_eq!(
@@ -130,7 +130,7 @@ fn test_malformed_utf8_at_field_boundaries_and_eof_is_replaced() {
             file.write_all(bytes).unwrap();
 
             record.validate_data(file.path()).unwrap();
-            let data = read_data(&datamap, file.path()).unwrap();
+            let data = read_data(&datamap, file.path(), false).unwrap();
             let frame = data.to_polars().unwrap();
             assert_eq!(frame.shape(), (1, 1));
             assert_eq!(
@@ -145,7 +145,7 @@ fn test_malformed_utf8_at_field_boundaries_and_eof_is_replaced() {
                 .set_question_type(QuestionType::Quantity)
                 .unwrap();
             assert!(record.validate_data(file.path()).is_err());
-            assert!(read_data(&datamap, file.path()).is_err());
+            assert!(read_data(&datamap, file.path(), false).is_err());
         }
     }
 }
@@ -211,7 +211,7 @@ fn test_parallel_scanners_preserve_respondents() {
                 .num_threads(threads)
                 .build()
                 .unwrap();
-            let data = pool.install(|| read_data(&datamap, file.path())).unwrap();
+            let data = pool.install(|| read_data(&datamap, file.path(), false)).unwrap();
             let frame = data.to_polars().unwrap();
             assert_eq!(frame.height(), 2200);
             for i in 0..2200 {
@@ -237,7 +237,7 @@ fn test_parallel_csv_quoted_newlines() {
     );
     let mut file = tempfile::Builder::new().suffix(".csv").tempfile().unwrap();
     file.write_all(b"\"hello\nworld\"\r\n\"a,b\"\r\n").unwrap();
-    let data = read_data(&datamap, file.path()).unwrap();
+    let data = read_data(&datamap, file.path(), false).unwrap();
     let frame = data.to_polars().unwrap();
     let values = frame.column("TEXT").unwrap().str().unwrap();
     assert_eq!(values.get(0), Some("hello\nworld"));
@@ -281,7 +281,7 @@ fn test_load_batch_boundaries_with_nulls_and_unicode() {
                 let separator = if extension == "asc" { "" } else { "," };
                 writeln!(file, "{number}{separator}中{i:07}").unwrap();
             }
-            let data = read_data(&datamap, file.path()).unwrap();
+            let data = read_data(&datamap, file.path(), false).unwrap();
             let frame = data.to_polars().unwrap();
             assert_eq!(frame.shape(), (count, 2), "{extension}: {count} rows");
             let numbers = frame.column("NUMBER").unwrap().f64().unwrap();

@@ -511,7 +511,14 @@ impl QuestionData {
         }
 
         // question text
-        content.push(("title", self.py_get_label().__repr__()));
+        content.push(("label", self.py_get_label().__repr__()));
+
+        // question responses
+        let response_repr = self.datamap()
+            .response()
+            .__repr__()
+            .replace("\n", "\n  "); // manual indentation;
+        content.push(("response_label", response_repr));
 
         // No. rows
         const MAX_ROWS: usize = 5;
@@ -758,7 +765,7 @@ mod test {
     const PATH_DATAFILE_V2_0: &str = "tests/sss-examples/sss-2.0/example1.asc";
 
     fn get_test_survey() -> Survey {
-        read_triple_s(PATH_DATAMAP_V2_0, Some(PATH_DATAFILE_V2_0)).unwrap()
+        read_triple_s(PATH_DATAMAP_V2_0, Some(PATH_DATAFILE_V2_0), false).unwrap()
     }
 
     #[test]
